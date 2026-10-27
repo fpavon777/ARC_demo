@@ -9,17 +9,21 @@ The 4GL does not know which front end renders it.
 
 ## The program
 
-`app_demo.4gl` (started by `main.4gl`) opens a ring menu (form `portada`) with three options:
+`app_demo.4gl` (started by `main.4gl`) opens a ring menu (form `portada`) with two options. Everything the user sees comes from the PostgreSQL database `arc_demo` (see "Database"): 1000 albaranes and 36 customers, created with random values.
 
-| Option | Window | Form | Dialog |
+| Option | Module | List window | Record window |
 |---|---|---|---|
-| Albaranes | `w2` | `form_1.per` | `INPUT ARRAY` over `file_1.json` |
-| Descripción | `w3` | `desc.per` | `INPUT` with a text edit |
-| Alta | `w4` | `alta.per` | `INPUT` for a customer record |
+| Albaranes | `mant_albaranes.4gl` | `w2`, `albaranes.per` (`DISPLAY ARRAY`) | `w6`, `albaran.per` (`INPUT BY NAME`) |
+| Clientes | `mant_clientes.4gl` | `w5`, `clientes.per` (`DISPLAY ARRAY`) | `w4`, `cliente.per` (`INPUT BY NAME`) |
 
-`confirmar()` (a `MENU ... STYLE="dialog"`) asks the yes/no questions in Descripción and Alta.
+Both lists offer the same actions: **New**, **Modify** (also double click), **Delete** (after a confirmation) and **Remarks**. Remarks open the modal window `w3` (`desc.per`, a text edit; style `dialog4`, drawn as an overlay over the list by React), which edits the `observaciones` column of the selected albarán or customer; `lib_ui.4gl` holds that dialog and `confirmar()` (a `MENU ... STYLE="dialog"` that asks the yes/no questions).
 
-The Alta form (`alta.per`) uses translatable `LABEL` items and a country combobox that is filled by the library function `lib_paises.cargar_paises` with a cursor over the table `paises` of PostgreSQL (ten countries, `NOT NULL`, default `ES`).
+- The code of a customer and the number of an albarán are `SERIAL` columns: they are never typed, the database gives them when the record is saved (the program reads them back from `sqlca.sqlerrd[2]`) and the forms show them read-only.
+- An albarán has one of four states: Alta, Bloqueado, Facturado, Anulado. **Modify** is offered only in Alta or Bloqueado and **Delete** only in Alta; the list switches the actions on and off as the cursor moves (`ui.Dialog.setActionActive`) and the SQL repeats the check (`WHERE estado ...`), so a row changed by someone else cannot be modified or deleted by mistake. A new albarán is always created in state Alta (the state is not asked). An invoiced or cancelled albarán cannot be edited but can be consulted (**Consult**, or double click, which modifies or consults depending on the state); the record then shows the invoicing date or the cancellation date, which the program stamps when the albarán gets that state, and only if it has one. The customer is a `BUTTONEDIT`: its button (`zoom` action) opens a modal list with the code and name of the customers (`w7`, `selcliente.per`, `mant_clientes.seleccionar()`), and the code can also be typed; the program looks the name up when the field is left and refuses codes that do not exist.
+- Both lists show a mark in the *Obs.* column (a checkbox in GBC, a pencil in React) for the rows that have observations.
+- A customer has the usual contact data plus its geolocation: `latitud` and `longitud` (WGS84 decimal degrees, validated, both or none). The 36 demo customers are spread over Spain, one per city from Almería to A Coruña, and from Las Palmas and Santa Cruz de Tenerife to Palma, each with the coordinates of its city moved a few kilometres at random. The customer list has a column with the number of albaranes of each customer; a customer that has albaranes cannot be deleted (Delete is switched off for it and the SQL checks it again).
+- The customer form has translatable `LABEL` items and a country combobox that is filled by the library function `lib_paises.cargar_paises` with a cursor over the table `paises` (`NOT NULL`, default `ES`).
+- Both lists reload the array from the database after every change and put the cursor on the row that was saved.
 
 ## Requirements
 
@@ -74,8 +78,9 @@ For React development with hot reload, run `make web-dev` and open http://localh
 
 | Target | What it does |
 |---|---|
-| `make` / `make build` | Compile `*.4gl` and `*.per` into `bin/`, copy runtime resources (`demo.4st`, `file_1.json`), compile the translations, regenerate the Arc contract and the React dictionary |
-| `make db` | Create the PostgreSQL database `arc_demo`, the table `paises` and its data (idempotent; `deploy-gas` and `run` call it) |
+| `make` / `make build` | Compile `*.4gl` and `*.per` into `bin/`, copy runtime resources (`demo.4st`), compile the translations, regenerate the Arc contract and the React dictionary |
+| `make db` | Create the PostgreSQL database `arc_demo`, its tables (`paises`, `clientes`, `albaranes`) and their data (idempotent; `deploy-gas` and `run` call it) |
+| `make db-reset` | Drop the database and build it again, with fresh demo data |
 | `make db-reset` | Drop the database and build it again |
 | `make strings-extract` | List the translatable keys found in the `.per` and `.4gl` sources |
 | `make i18n` | Regenerate `src/generated/i18n.ts` (dictionary of the React UI) from the `.str` files |
@@ -98,7 +103,15 @@ Variables you can override: `GATEWAY_NODE` (`lts` or `path`), `NVM_DIR`, `ARC_GA
 
 ## Database
 
-The countries of the Alta combobox live in the PostgreSQL database `arc_demo`, table `paises` (`codigo`, `idioma`, `nombre`: one row per country and language, so a new language needs rows and not columns). `make db` creates the database, the table (`db/schema.sql`) and the data (`db/seed.sql`); it can be run as many times as you like, and re-running it refreshes the names. To change the countries, edit `db/seed.sql` and run `make deploy`.
+Everything lives in the PostgreSQL database `arc_demo` (`db/schema.sql`):
+
+| Table | Content |
+|---|---|
+| `paises` | Countries of the combobox: `codigo`, `idioma`, `nombre` (one row per country and language, so a new language needs rows and not columns) |
+| `clientes` | Customers: `codigo` (SERIAL), name, tax id, address, city, province, country, phone, email, type, `latitud`, `longitud`, `observaciones` |
+| `albaranes` | Albaranes: `numero` (SERIAL), state (A/B/F/N), customer (foreign key), date, amount, invoicing date, cancellation date, `observaciones` |
+
+`make db` creates the database and the tables and loads the data: `db/seed.sql` (countries; re-running it refreshes the names) and `db/seed_demo.sql` (customers and albaranes). The demo data is generated in SQL with a fixed random seed, so `make db-reset` always produces the same 36 customers and 1000 albaranes, and it is loaded **only into empty tables**: running `make db` again never touches what you have changed in the application. To start again from the demo data run `make db-reset` (it closes any open connection to the database). To change the countries, edit `db/seed.sql` and run `make deploy`.
 
 - The program connects with `CONNECT TO "arc_demo"` when it starts (`app_demo.4gl`) and disconnects when it ends. The connection is configured in `fglprofile` (GAS) and `fglprofile.universal` (GDC): driver `dbmpgs`, source `arc_demo`, with no host or password, that is, the local socket and the OS user that runs the program. GAS runs as your user, so no password is needed. For another server or user, change `dbi.database.arc_demo.source` (`arc_demo@host:5432`) and add `username`/`password` there.
 - `lib_paises.cargar_paises` is the combobox `INITIALIZER`: a cursor reads the countries in the language of the session, ordered by name, falls back to Spanish if the language has no rows, and adds them without a NULL item (the form is `NOT NULL`). If the database cannot be read, the program shows an error message and the list stays empty. The SQL and its `TRY/CATCH` must be in the same function: `TRY` does not catch errors raised inside the functions it calls.
@@ -162,38 +175,45 @@ React (src/)  <-- WebSocket -->  Arc gateway (:9000)  <-- AUI -->  GAS (:6394)  
 
 - `useGeneroSession(ArcDemo)` opens a session; the gateway starts the program under the GAS application id `arc_demo`.
 - `useGeneroSession` opens the connector of the chosen language (`arc_demo_<lang>`).
-- The top window of the stack decides the screen (`w1` menu, `w2` albaranes, `w3` descripción, `w4` alta). Field values come from the window snapshot and are written with `session.fields.<name>.set()`.
-- Buttons fire program actions (`accept`, `cancel`, `append`, ...). They are enabled only while the program offers that action.
+- The top window of the stack decides the screen (`w1` menu, `w2` albaranes, `w3` remarks, `w4` customer, `w5` customers, `w6` albarán). Field values come from the window snapshot and are written with `session.fields.<name>.set()`.
+- Buttons fire program actions (`alta`, `modificar`, `baja`, `observaciones`, `accept`, `cancel`, ...). They are enabled only while the program offers that action.
 - Prompts from the program (`confirmar()`, errors) appear as a modal.
 
 ### The generated contract
 
-`scripts/generate-contract.mjs` reads `app_demo.4gl` and all `*.per` files and writes `src/generated/arc_demo.ts`:
+`scripts/generate-contract.mjs` reads all `*.4gl` modules and all `*.per` files and writes `src/generated/arc_demo.ts`:
 
 - `ArcDemo.Forms.<Form>Fields`: typed fields of each form
 - `ArcDemo.Fields`: the union of all fields (windows stack, a name is a name wherever it appears)
-- `ArcDemo.Action`: `ON ACTION` names, `MENU COMMAND` names (lower case) and the runtime `help`; taken from `app_demo.4gl`
-- `ArcDemoLists`: screen records (`s_consulta`) and their columns
+- `ArcDemo.Action`: `ON ACTION` names, `MENU COMMAND` names (lower case) and the runtime `help`; taken from the modules
+- `ArcDemoLists`: screen records (`s_albaranes`, `s_clientes`) and their columns
 
 It is a regular-expression parser written for this project. If a new form is misparsed, adjust `scripts/lib/bdl-contract.mjs`. Do not edit the generated file by hand.
 
 ### What the contract cannot carry
 
-Labels, combo and radio items, window titles and the layout are not exposed at runtime, so the React components (`Albaranes.tsx`, `Forms.tsx`, `App.tsx`) carry them. Their texts come from the `.str` files through `t('key')`, but the list of keys and codes (country codes, status codes) is copied by hand: if you change an item list in a `.per` file or `lib_paises.4gl`, update the React component too.
+Labels, combo and radio items, window titles and the layout are not exposed at runtime, so the React components (`Lista.tsx`, `Albaranes.tsx`, `Clientes.tsx`, `Forms.tsx`, `App.tsx`) carry them. Their texts come from the `.str` files through `t('key')`, but the list of keys and codes (country codes, status and customer type codes) is copied by hand: if you change an item list in a `.per` file or `lib_paises.4gl`, update the React component too.
 
-Names of fields must be unique across windows that can be open at the same time, because the gateway resolves a write by name.
+Names of fields must be unique across windows that can be open at the same time, because the gateway resolves a write by name. That is why the columns of the lists are prefixed (`a_` albaranes, `c_` customers) and differ from the fields of the record forms.
+
+Dates travel as text in the `DBDATE` format of the program. `scripts/write_xcf.sh` sets it per language connector (day first for `es`, month first for `en`) and `src/lib.ts` converts it for the date input, so a new language needs an entry in both. Numbers keep the default `DBFORMAT` (decimal point): the program would misread a value written with another decimal separator.
+
+The widths of the inputs of the record forms follow the length of the database columns, in the `.per` files and in the React inputs (`width()` in `Forms.tsx`). In GBC a one-cell item that needs more room (a `RADIOGROUP` tag such as `[t]`) makes its whole grid column wide and inflates every field that shares it, so give those items a tag as wide as the widget needs.
 
 ## Project layout
 
 ```
 main.4gl               entry point: sets the language, then runs app_demo
-app_demo.4gl           program body (menu and windows)
+app_demo.4gl           program body: start window, database connection and ring menu
+mant_albaranes.4gl     albaranes list and record (SQL on the table albaranes)
+mant_clientes.4gl      customers list and record (SQL on the table clientes)
+lib_ui.4gl             library: yes/no dialog and editor of the remarks
 lib_idioma.4gl         library: language of the session
 *.per                  forms (UTF-8)
 lib_paises.4gl         library module: combobox initializer, cursor over the table paises
-db/                    PostgreSQL schema, data and creation script
+db/                    PostgreSQL schema, data (seed.sql, seed_demo.sql) and creation script
 strings/<lang>/        translations (arc_demo.str)
-demo.4st, file_1.json  runtime resources, copied to bin/
+demo.4st               runtime resource, copied to bin/
 fglprofile             runtime profile for GAS (loads arc_demo.42s)
 default.4ad            default action texts, translated through <LStr> keys
 fglprofile.universal   GDC settings used by `make run`

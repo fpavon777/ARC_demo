@@ -77,7 +77,7 @@ export function renderContract({ appId, gflFile, gfl, forms }) {
   const listLines = lists.map((l) => `    ${l.name}: ${JSON.stringify(l.columns)}, // form ${l.form}`).join('\n');
   const actionUnion = gfl.actions.length ? gfl.actions.map((a) => `'${a}'`).join(' | ') : 'never';
   return `/**
- * AUTO-GENERATED Arc contract for \`${appId}\` (program \`${gflFile}\`,
+ * AUTO-GENERATED Arc contract for \`${appId}\` (program modules \`${gflFile}\`,
  * forms: ${forms.map((f) => f.name + '.per').join(', ')}).
  *
  * Produced by scripts/generate-contract.mjs - do not edit by hand. \`make\`

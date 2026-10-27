@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="ANSI_X3.4-1968"?>
 <StyleList>
+  <Style name="Edit.phone">
+     <StyleAttribute name="customWidget" value="phoneEdit" />
+  </Style>
   <Style name="Window">
      <StyleAttribute name="windowType" value="normal" />
   </Style>

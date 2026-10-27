@@ -1,0 +1,46 @@
+layout
+grid
+{
+[l1          ][codigo    ]
+[l2          ][nombre                                                      ]
+[l3          ][nif         ]
+[l4          ][direccion                                                                       ]
+[l5          ][cp   ][ciudad                                  ]
+[l6          ][provincia                ]
+[l7          ][pais                ]
+[l8          ][telefono       ]
+[l9          ][email                                                       ]
+[l10         ][t                   ]
+[l11         ][latitud    ]  [l12      ][longitud   ]
+}
+end --grid
+end --layout
+
+ATTRIBUTES
+label l1 : TEXT=%"cliente.codigo";
+label l2 : TEXT=%"cliente.nombre";
+label l3 : TEXT=%"cliente.nif";
+label l4 : TEXT=%"cliente.direccion";
+label l5 : TEXT=%"cliente.cpostal";
+label l6 : TEXT=%"cliente.provincia";
+label l7 : TEXT=%"cliente.pais";
+label l8 : TEXT=%"cliente.telefono";
+label l9 : TEXT=%"cliente.email";
+label l10 : TEXT=%"cliente.tipo";
+label l11 : TEXT=%"cliente.latitud";
+label l12 : TEXT=%"cliente.longitud";
+edit codigo = formonly.codigo, NOENTRY;
+edit nombre = formonly.nombre, REQUIRED;
+edit nif = formonly.nif, UPSHIFT;
+edit direccion = formonly.direccion;
+edit cp = formonly.cpostal;
+edit ciudad = formonly.ciudad;
+edit provincia = formonly.provincia;
+combobox pais = formonly.pais, NOT NULL, DEFAULT="ES", INITIALIZER=lib_paises.cargar_paises;
+edit telefono = formonly.telefono, STYLE="phone", SCROLL;
+edit email = formonly.email;
+radiogroup t = formonly.tipo, ORIENTATION=HORIZONTAL, DEFAULT="N",
+  items=(("A",%"cliente.tipo.antiguo"),("N",%"cliente.tipo.nuevo"));
+edit latitud = formonly.latitud, COMMENT=%"cliente.latitud.comment";
+edit longitud = formonly.longitud, COMMENT=%"cliente.longitud.comment";
+end

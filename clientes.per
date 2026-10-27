@@ -1,0 +1,32 @@
+layout
+TABLE ( FLIPPED@MEDIUM, FLIPPED@SMALL )
+{
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+[c0      |c1                            |c2                    |c3                    |c4          |c5      |d ]
+}
+end --table
+end --layout
+attributes
+edit c0 = formonly.c_codigo, title=%"clientes.col.codigo", upshift, UNMOVABLE;
+edit c1 = formonly.c_nombre, title=%"clientes.col.nombre", STRETCH=X;
+edit c2 = formonly.c_ciudad, title=%"clientes.col.ciudad";
+edit c3 = formonly.c_provincia, title=%"clientes.col.provincia";
+edit c4 = formonly.c_telefono, title=%"clientes.col.telefono";
+edit c5 = formonly.c_albaranes, title=%"clientes.col.albaranes", justify=right;
+checkbox d = formonly.c_obs, VALUECHECKED="S", VALUEUNCHECKED="N", title=%"lista.col.obs", justify=center, UNHIDABLE;
+end
+instructions
+screen record s_clientes(formonly.c_codigo thru formonly.c_obs)

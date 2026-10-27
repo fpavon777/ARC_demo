@@ -1,8 +1,11 @@
 /**
  * React front end for the demo program (main.4gl) through the Arc gateway.
  *
- * The 4GL is a ring MENU (window w1) that opens one window per option:
- * w2 albaranes (INPUT ARRAY), w3 descripción (INPUT), w4 alta (INPUT).
+ * The 4GL is a ring MENU (window w1) with two options, albaranes and customers. Each opens a list
+ * (DISPLAY ARRAY over the database) that in turn opens a record window, and a window with the
+ * observations of the selected row:
+ *   w2 albaranes list -> w6 albarán record, w3 observations
+ *   w5 customers list -> w4 customer record, w3 observations
  * The top window of the stack decides what to render; every button maps to
  * an action the program currently offers (win.actions[name].enabled), so
  * the UI never fires something the 4GL is not listening for.
@@ -12,7 +15,8 @@ import { useGeneroSession, useWindowStack } from '@4js-ai/arc-react';
 import type { Session, WindowSnapshot } from '@4js-ai/arc-client';
 import { ArcDemo } from './generated/arc_demo';
 import { Albaranes } from './components/Albaranes';
-import { Alta, Descripcion } from './components/Forms';
+import { Clientes } from './components/Clientes';
+import { AlbaranForm, ClienteForm, Observaciones } from './components/Forms';
 import { Modal } from './components/Modal';
 import { NOISE, WIN, enabled } from './lib';
 import { LANGS, t, type Lang } from './i18n';
@@ -23,9 +27,15 @@ type S = ArcDemo.Session & Session;
 const TITLES: Record<string, string> = {
   [WIN.menu]: 'app.titulo',
   [WIN.albaranes]: 'win.albaranes',
+  [WIN.albaran]: 'win.albaran',
+  [WIN.clientes]: 'win.clientes',
+  [WIN.cliente]: 'win.cliente',
   [WIN.desc]: 'win.desc',
-  [WIN.alta]: 'win.alta',
+  [WIN.selcliente]: 'win.selcliente',
 };
+
+/** Windows that list rows (DISPLAY ARRAY): they close with `cancel`, the others accept or cancel. */
+const LISTS: string[] = [WIN.albaranes, WIN.clientes];
 
 export function App({ lang, onLang }: { lang: Lang; onLang: (lang: Lang) => void }) {
   // one GAS connector per language (<app>_<lang>.xcf): the language is its program argument
@@ -44,13 +54,16 @@ export function App({ lang, onLang }: { lang: Lang; onLang: (lang: Lang) => void
   const wins = stack.map((e) => e.window);
   const top = wins.at(-1);
   const prompt = [...wins].reverse().find((w) => w.actionPanel?.active && (w.actionPanel.style === 'dialog' || w.actionPanel.style === 'winmsg'));
+  // the remarks window and the customer selector are modal: the window it was opened from stays visible underneath
+  const modal = (top?.formName === WIN.desc || top?.formName === WIN.selcliente) && wins.length > 1;
+  const below = modal ? wins.at(-2) : undefined;
   const closed = session.state.value.kind === 'closed';
   const fire = (name: string) => void session.actions[name]?.();
 
   return (
     <main className="page">
       <header>
-        <h1>{t((top && TITLES[top.formName]) || 'app.titulo', lang)}</h1>
+        <h1>{t(((below ?? top) && TITLES[(below ?? top)!.formName]) || 'app.titulo', lang)}</h1>
         {top?.formName === WIN.menu && <span className="muted">{t('portada.fecha', lang, new Date().toLocaleDateString(lang))}</span>}
         <label className="lang">
           {t('ui.idioma', lang)}
@@ -64,15 +77,25 @@ export function App({ lang, onLang }: { lang: Lang; onLang: (lang: Lang) => void
 
       {error && <p className="error">{error}</p>}
       {closed && <p className="muted">{t('ui.cerrada', lang)}</p>}
-      {top && !closed && <Screen session={session} win={top} onFire={fire} />}
+      {below && !closed && <Screen session={session} win={below} onFire={fire} locked lang={lang} />}
+      {top && !closed && (modal ? (
+        <div className="overlay" role="dialog" aria-modal="true">
+          <div className="modal wide">
+            <h3>{t((TITLES[top.formName]) || 'app.titulo', lang)}</h3>
+            <Screen session={session} win={top} onFire={fire} locked={!!prompt} lang={lang} />
+          </div>
+        </div>
+      ) : (
+        <Screen session={session} win={top} onFire={fire} locked={!!prompt} lang={lang} />
+      ))}
 
-      <Status wins={wins} />
+      <Status wins={wins} lang={lang} />
       {prompt?.actionPanel && <Modal panel={prompt.actionPanel} win={prompt} onFire={fire} />}
     </main>
   );
 }
 
-function Screen({ session, win, onFire }: { session: S; win: WindowSnapshot; onFire: (name: string) => void }) {
+function Screen({ session, win, onFire, locked, lang }: { session: S; win: WindowSnapshot; onFire: (name: string) => void; locked: boolean; lang: Lang }) {
   if (win.formName === WIN.menu) {
     // ring menu: one big button per program action
     const names = win.actionPanel?.actions.filter((n) => !NOISE.has(n)) ?? [];
@@ -88,27 +111,38 @@ function Screen({ session, win, onFire }: { session: S; win: WindowSnapshot; onF
     );
   }
   const body =
-    win.formName === WIN.albaranes ? <Albaranes session={session} win={win} /> :
-    win.formName === WIN.desc ? <Descripcion session={session} /> :
-    win.formName === WIN.alta ? <Alta session={session} /> :
+    win.formName === WIN.albaranes ? <Albaranes session={session} win={win} locked={locked} /> :
+    win.formName === WIN.clientes ? <Clientes session={session} win={win} locked={locked} /> :
+    win.formName === WIN.albaran ? <AlbaranForm session={session} readOnly={!win.actions.accept} /> :
+    win.formName === WIN.selcliente ? <Clientes session={session} win={win} locked={locked} selector /> :
+    win.formName === WIN.cliente ? <ClienteForm session={session} /> :
+    win.formName === WIN.desc ? <Observaciones session={session} /> :
     null;
+  const list = LISTS.includes(win.formName);
   return (
     <>
       {body}
       <div className="buttons">
-        {(['accept', 'cancel'] as const).map((n) => (
-          <button key={n} className={n === 'accept' ? 'primary' : undefined} disabled={!enabled(win, n)} onClick={() => onFire(n)}>
-            {win.actions[n]?.label ?? n}
+        {list ? (
+          <button disabled={locked || !enabled(win, 'cancel')} onClick={() => onFire('cancel')}>
+            {t('action.close', lang)}
           </button>
-        ))}
+        ) : (
+          (['accept', 'cancel'] as const).filter((n) => n === 'cancel' || win.actions.accept).map((n) => (
+            <button key={n} className={n === 'accept' ? 'primary' : undefined} disabled={locked || !enabled(win, n)} onClick={() => onFire(n)}>
+              {win.actions[n]?.label ?? t(`action.${n}`, lang)}
+            </button>
+          ))
+        )}
       </div>
     </>
   );
 }
 
 /** MESSAGE / ERROR text of the program, as a status line. */
-function Status({ wins }: { wins: WindowSnapshot[] }) {
-  const msgs = wins.flatMap((w) => w.messages);
+function Status({ wins, lang }: { wins: WindowSnapshot[]; lang: Lang }) {
+  // the "-F9- Exit" hint of the character mode windows means nothing to this UI
+  const msgs = wins.flatMap((w) => w.messages).filter((m) => m.text !== t('msg.salir', lang));
   const last = msgs.at(-1);
   return last ? <p className={`status ${last.severity}`}>{last.text}</p> : null;
 }

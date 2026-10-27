@@ -1,0 +1,24 @@
+layout
+TABLE ( FLIPPED@SMALL )
+{
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+[c0      |c1                                                 ]
+}
+end --table
+end --layout
+attributes
+edit c0 = formonly.c_codigo, title=%"clientes.col.codigo", UNMOVABLE;
+edit c1 = formonly.c_nombre, title=%"clientes.col.nombre", STRETCH=X;
+end
+instructions
+screen record s_selcliente(formonly.c_codigo thru formonly.c_nombre)

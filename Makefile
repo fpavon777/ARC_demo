@@ -60,7 +60,7 @@ BIN      := $(ROOT)/bin
 SRC4GL   := $(wildcard *.4gl)
 SRCPER   := $(wildcard *.per)
 # runtime resources the program reads from its working directory
-RESOURCES ?= $(wildcard *.4st) file_1.json fglprofile default.4ad
+RESOURCES ?= $(wildcard *.4st) fglprofile default.4ad
 CONTRACT := src/generated/$(APP).ts
 I18N     := src/generated/i18n.ts
 PAISES_TS := src/generated/paises.ts
@@ -109,7 +109,9 @@ $(foreach l,$(LANGS),$(eval $(call lang_rules,$(l))))
 
 # the main module needs the modules it imports compiled first
 $(BIN)/$(MAIN).42m: $(BIN)/$(APPMOD).42m $(BIN)/lib_idioma.42m
-$(BIN)/$(APPMOD).42m: $(BIN)/lib_paises.42m
+$(BIN)/$(APPMOD).42m: $(BIN)/mant_albaranes.42m $(BIN)/mant_clientes.42m
+$(BIN)/mant_albaranes.42m $(BIN)/mant_clientes.42m: $(BIN)/lib_ui.42m
+$(BIN)/mant_albaranes.42m: $(BIN)/mant_clientes.42m
 $(BIN)/lib_paises.42m: $(BIN)/lib_idioma.42m
 
 # dictionary of the React UI, from the same .str files the 4GL uses
@@ -138,8 +140,8 @@ $(PAISES_TS): db/schema.sql db/seed.sql scripts/generate-paises.mjs | db
 # --- Arc contract: rebuilt when any .4gl or .per changes --------------------
 contract: $(CONTRACT)
 
-$(CONTRACT): $(APPMOD).4gl $(SRCPER) scripts/generate-contract.mjs scripts/lib/bdl-contract.mjs
-	node scripts/generate-contract.mjs $(APP) $@ $(APPMOD).4gl $(SRCPER)
+$(CONTRACT): $(SRC4GL) $(SRCPER) scripts/generate-contract.mjs scripts/lib/bdl-contract.mjs
+	node scripts/generate-contract.mjs $(APP) $@ $(SRC4GL) $(SRCPER)
 
 # --- run locally through GDC (env as in genv.sh) ----------------------------
 run: build db

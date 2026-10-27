@@ -1,0 +1,32 @@
+layout
+grid
+{
+[l2          ][numero    ]
+[l3          ][estado      ]
+[l4          ][cliente   ] [nombre                                                      ]
+[l5          ][fecha     ]
+[l6          ][importe      ]
+[l7          ][ff        ]
+[l8          ][fa        ]
+}
+end --grid
+end --layout
+
+ATTRIBUTES
+label l2 : TEXT=%"albaran.numero";
+label l3 : TEXT=%"albaran.estado";
+label l4 : TEXT=%"albaran.cliente";
+label l5 : TEXT=%"albaran.fecha";
+label l6 : TEXT=%"albaran.importe";
+label l7 = formonly.lfacturacion;
+label l8 = formonly.lanulacion;
+edit numero = formonly.numero, NOENTRY;
+combobox estado = formonly.estado, NOT NULL, DEFAULT="A",
+  items=(("A",%"albaranes.stat.alta"),("B",%"albaranes.stat.bloqueado"),("F",%"albaranes.stat.facturado"),("N",%"albaranes.stat.anulado"));
+buttonedit cliente = formonly.cliente, ACTION=zoom, REQUIRED;
+edit nombre = formonly.nombre, NOENTRY;
+dateedit fecha = formonly.fecha, REQUIRED;
+edit importe = formonly.importe, format="--,---,--&.&&", REQUIRED;
+dateedit ff = formonly.ffacturacion, NOENTRY;
+dateedit fa = formonly.fanulacion, NOENTRY;
+end

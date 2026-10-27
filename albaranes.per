@@ -1,0 +1,33 @@
+layout
+TABLE ( FLIPPED@MEDIUM, FLIPPED@SMALL )
+{
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+[f000   |s          |f001   |f002                   |f003      |f004          |d ]
+}
+end --table
+end --layout
+attributes
+edit f000 = formonly.a_numero, title=%"albaranes.col.numero";
+combobox s = formonly.a_estado, title=%"albaranes.col.stat", UNSIZABLE,
+  items=(("A",%"albaranes.stat.alta"),("B",%"albaranes.stat.bloqueado"),("F",%"albaranes.stat.facturado"),("N",%"albaranes.stat.anulado"));
+edit f001 = formonly.a_cliente, title=%"albaranes.col.cliente";
+edit f002 = formonly.a_nombre, title=%"albaranes.col.nombre", STRETCH=X;
+dateedit f003 = formonly.a_fecha, title=%"albaranes.col.fecha";
+edit f004 = formonly.a_importe, title=%"albaranes.col.importe", format="--,---,--&.&&", justify=right;
+checkbox d = formonly.a_obs, VALUECHECKED="S", VALUEUNCHECKED="N", title=%"lista.col.obs", justify=center, UNHIDABLE;
+end
+instructions
+screen record s_albaranes(formonly.a_numero thru formonly.a_obs)

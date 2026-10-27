@@ -9,6 +9,10 @@ export const PAISES: Record<string, ReadonlyArray<{ code: string; name: string }
       "name": "Argentina"
     },
     {
+      "code": "AU",
+      "name": "Australia"
+    },
+    {
       "code": "BR",
       "name": "Brazil"
     },
@@ -33,6 +37,10 @@ export const PAISES: Record<string, ReadonlyArray<{ code: string; name: string }
       "name": "Germany"
     },
     {
+      "code": "GR",
+      "name": "Greece"
+    },
+    {
       "code": "IT",
       "name": "Italy"
     },
@@ -43,6 +51,10 @@ export const PAISES: Record<string, ReadonlyArray<{ code: string; name: string }
     {
       "code": "MX",
       "name": "Mexico"
+    },
+    {
+      "code": "NO",
+      "name": "Norway"
     },
     {
       "code": "PE",
@@ -79,6 +91,10 @@ export const PAISES: Record<string, ReadonlyArray<{ code: string; name: string }
       "name": "Argentina"
     },
     {
+      "code": "AU",
+      "name": "Australia"
+    },
+    {
       "code": "BR",
       "name": "Brasil"
     },
@@ -107,6 +123,10 @@ export const PAISES: Record<string, ReadonlyArray<{ code: string; name: string }
       "name": "Francia"
     },
     {
+      "code": "GR",
+      "name": "Grecia"
+    },
+    {
       "code": "IT",
       "name": "Italia"
     },
@@ -117,6 +137,10 @@ export const PAISES: Record<string, ReadonlyArray<{ code: string; name: string }
     {
       "code": "MX",
       "name": "México"
+    },
+    {
+      "code": "NO",
+      "name": "Noruega"
     },
     {
       "code": "PE",
