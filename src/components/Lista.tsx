@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDialogState } from '@4js-ai/arc-react';
 import type { Session, WindowSnapshot } from '@4js-ai/arc-client';
-import type { ArcDemo } from '../generated/arc_demo';
 import { enabled, firstList, realRows } from '../lib';
 import { t } from '../i18n';
 
-type S = ArcDemo.Session & Session;
+type S = Session;
 
 /** Rows requested from the program at once: the whole array, so the browser can scroll through it. */
 const PAGE_SIZE = 5000;
@@ -79,8 +78,9 @@ export function Lista({ session, win, columns, locked, actions = ACTIONS, dbl = 
   return (
     <>
       <div className="toolbar">
-        {actions.map((a) => (
-          <button key={a} disabled={locked || !enabled(win, a)} onClick={() => fire(a)}>
+        {/* an action the program does not offer for the current row is not shown */}
+        {actions.filter((a) => enabled(win, a)).map((a) => (
+          <button key={a} disabled={locked} onClick={() => fire(a)}>
             {win.actions[a]?.label ?? a}
           </button>
         ))}

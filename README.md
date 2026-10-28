@@ -1,6 +1,6 @@
 # ARC_demo
 
-A small Genero BDL program (`main.4gl`) with two front ends built from the same sources:
+A small Genero BDL program (`main_portada.4gl`) with two front ends built from the same sources:
 
 - **GAS / GBC**: the classic Genero Browser Client UI, served by the Genero Application Server.
 - **ARC**: a React UI that drives the running program through the Arc gateway, using a typed contract generated from the `.4gl` and `.per` files.
@@ -9,7 +9,7 @@ The 4GL does not know which front end renders it.
 
 ## The program
 
-`app_demo.4gl` (started by `main.4gl`) opens a ring menu (form `portada`) with two options. Everything the user sees comes from the PostgreSQL database `arc_demo` (see "Database"): 1000 albaranes and 36 customers, created with random values.
+`app_demo.4gl` (started by `main_portada.4gl`) opens a ring menu (form `portada`) with two options. Everything the user sees comes from the PostgreSQL database `arc_demo` (see "Database"): 1000 albaranes and 36 customers, created with random values.
 
 | Option | Module | List window | Record window |
 |---|---|---|---|
@@ -78,14 +78,15 @@ For React development with hot reload, run `make web-dev` and open http://localh
 
 | Target | What it does |
 |---|---|
-| `make` / `make build` | Compile `*.4gl` and `*.per` into `bin/`, copy runtime resources (`demo.4st`), compile the translations, regenerate the Arc contract and the React dictionary |
+| `make` / `make compile` | Compile only the BDL modules (`*.4gl`) and the forms (`*.per`) into `bin/` |
+| `make build` | `make compile`, plus copy runtime resources (`demo.4st`), compile the translations, regenerate the Arc contract and the React dictionary |
 | `make db` | Create the PostgreSQL database `arc_demo`, its tables (`paises`, `clientes`, `albaranes`) and their data (idempotent; `deploy-gas` and `run` call it) |
 | `make db-reset` | Drop the database and build it again, with fresh demo data |
 | `make db-reset` | Drop the database and build it again |
 | `make strings-extract` | List the translatable keys found in the `.per` and `.4gl` sources |
 | `make i18n` | Regenerate `src/generated/i18n.ts` (dictionary of the React UI) from the `.str` files |
-| `make contract` | Regenerate `src/generated/arc_demo.ts` only |
-| `make run` | Run `bin/main.42m` through the Genero Desktop Client (uses `fglprofile.universal`; set `FGLSERVER` if GDC is not on `localhost:0`) |
+| `make contract` | Regenerate the Arc contracts (`src/generated/<app>.ts`) with arc-codegen only |
+| `make run` | Run `bin/main_portada.42m` through the Genero Desktop Client (uses `fglprofile.universal`; set `FGLSERVER` if GDC is not on `localhost:0`) |
 | `make deploy-gas` | Build, write `arc_demo.xcf` and one `arc_demo_<lang>.xcf` per language into GAS `appdata/app`, start `httpdispatch` if it is not running |
 | `make deploy-arc` | Build, run `npm run build`, copy `dist/` into the GAS `web/arc_demo/` folder |
 | `make deploy` | `deploy-gas` + `deploy-arc` |
@@ -97,7 +98,7 @@ For React development with hot reload, run `make web-dev` and open http://localh
 | `make gateway-ensure` | Start the gateway if it is not answering (service if installed, otherwise directly). `deploy-arc` runs it |
 | `make clean` | Remove `bin/` and `dist/` |
 
-Variables you can override: `GATEWAY_NODE` (`lts` or `path`), `NVM_DIR`, `ARC_GATEWAY_DIR` (checkout of the Arc monorepo, default `../arc-monorepo`), `GATEWAY_PORT`, `GATEWAY_UNIT`, `NODE`, `LANGS` (languages to build, default `es en`), `APPMOD` (module with the program body, default `app_demo`), `FGLDIR`, `FGLASDIR`, `APP` (application id, default `arc_demo`), `MAIN` (main module, default `main`), `GBC` (GBC customization name, default empty), `GAS_PORT`, `GATEWAY`.
+Variables you can override: `GATEWAY_NODE` (`lts` or `path`), `NVM_DIR`, `ARC_GATEWAY_DIR` (checkout of the Arc monorepo, default `../arc-monorepo`), `GATEWAY_PORT`, `GATEWAY_UNIT`, `NODE`, `LANGS` (languages to build, default `es en`), `APPMOD` (module with the program body, default `app_demo`), `FGLDIR`, `FGLASDIR`, `APP` (application id, default `arc_demo`), `MAIN` (main module, default `main_portada`), `GBC` (GBC customization name, default empty), `GAS_PORT`, `GATEWAY`.
 
 > The application id is `arc_demo`, not `demo`: GAS already ships a sample application called `demo`, which would shadow this one.
 
@@ -138,7 +139,7 @@ The program supports several languages at once (Spanish and English), chosen **p
 
 - `strings/<lang>/arc_demo.str` holds the translatable texts (UTF-8). `make` compiles every language in `LANGS` into `bin/<lang>/arc_demo.42s`.
 - `default.4ad` (one file, not one per language) redefines the texts of the default actions (OK, Cancel, Append, ...). Each `<ActionDefault>` has a nested `<LStr text="action.accept" />` whose key is resolved from the same `.str` file, so the actions follow the language of the session.
-- `main.4gl` is only the entry point: it asks `lib_idioma.idioma_usuario()` for the language, calls `reloadResources("bin/<lang>")` and then runs `app_demo.4gl`, which contains the program. The split matters: the runtime only translates modules and forms loaded **after** `reloadResources()`, so `main.4gl` must not contain `%"key"` strings.
+- `main_portada.4gl` is only the entry point: it asks `lib_idioma.idioma_usuario()` for the language, calls `reloadResources("bin/<lang>")` and then runs `app_demo.4gl`, which contains the program. The split matters: the runtime only translates modules and forms loaded **after** `reloadResources()`, so the `main*.4gl` modules must not contain `%"key"` strings.
 - The texts are `%"key"` literals in `.per` and `.4gl` files. Menu options use `ON ACTION name ATTRIBUTES(TEXT=%"...")` and not `COMMAND "text"`, so the action names do not depend on the language.
 
 How the language is chosen:
@@ -163,47 +164,46 @@ To add a language: copy `strings/es/` to `strings/<code>/`, translate it, add th
 1. Edit `app_demo.4gl` (or another `.4gl`) or any `.per` file.
 2. Run `make deploy`.
 
-`make` recompiles only what changed. Because the Arc contract and the React build depend on the `.4gl` and `.per` files, **any change to them regenerates `src/generated/arc_demo.ts` and rebuilds the UI**. You never have to regenerate the contract by hand.
+`make` recompiles only what changed. Because the Arc contract and the React build depend on the `.4gl` and `.per` files, **a change to an entry point or its main form (and to `arc-codegen.config.json`) regenerates the contracts and rebuilds the UI**. You never have to regenerate the contract by hand.
 
 If you only changed the 4GL logic and not the screens, `make deploy-gas` is enough. Run `make deploy-arc` as well when you changed a form, an action name or a field.
 
 ## How the ARC version works
 
 ```
-React (src/)  <-- WebSocket -->  Arc gateway (:9000)  <-- AUI -->  GAS (:6394)  -->  fglrun main.42m
+React (src/)  <-- WebSocket -->  Arc gateway (:9000)  <-- AUI -->  GAS (:6394)  -->  fglrun main_portada.42m
 ```
 
 - `useGeneroSession(ArcDemo)` opens a session; the gateway starts the program under the GAS application id `arc_demo`.
 - `useGeneroSession` opens the connector of the chosen language (`arc_demo_<lang>`).
-- The top window of the stack decides the screen (`w1` menu, `w2` albaranes, `w3` remarks, `w4` customer, `w5` customers, `w6` albarán). Field values come from the window snapshot and are written with `session.fields.<name>.set()`.
+- The top window of the stack decides the screen (`w2` albaranes, `w3` remarks, `w4` customer, `w5` customers, `w6` albarán). Field values come from the window snapshot and are written with `session.fields.<name>.set()`.
 - Buttons fire program actions (`alta`, `modificar`, `baja`, `observaciones`, `accept`, `cancel`, ...). They are enabled only while the program offers that action.
 - Prompts from the program (`confirmar()`, errors) appear as a modal.
 
 ### The generated contract
 
-`scripts/generate-contract.mjs` reads all `*.4gl` modules and all `*.per` files and writes `src/generated/arc_demo.ts`:
+`make contract` runs `arc-codegen` (from the Arc monorepo, `ARC_GATEWAY_DIR` / `ARC_CODEGEN`) over the **entry points** of the program. arc-codegen works per application: a `main_<app>.4gl` plus its main form `<app>.per`. Here:
 
-- `ArcDemo.Forms.<Form>Fields`: typed fields of each form
-- `ArcDemo.Fields`: the union of all fields (windows stack, a name is a name wherever it appears)
-- `ArcDemo.Action`: `ON ACTION` names, `MENU COMMAND` names (lower case) and the runtime `help`; taken from the modules
-- `ArcDemoLists`: screen records (`s_albaranes`, `s_clientes`) and their columns
+| Application | Entry point | Main form | Contract |
+|---|---|---|---|
+| portada | `main_portada.4gl` | `portada.per` | `src/generated/portada.ts` |
+| albaranes | `main_albaranes.4gl` | `albaranes.per` | `src/generated/albaranes.ts` |
+| clientes | `main_clientes.4gl` | `clientes.per` | `src/generated/clientes.ts` |
 
-It is a regular-expression parser written for this project. If a new form is misparsed, adjust `scripts/lib/bdl-contract.mjs`. Do not edit the generated file by hand.
+Each contract has `Fields` (the fields of the main form), the application id (`__app`) and the metadata (labels, types, options, primary key), which `arc-codegen.config.json` completes (labels and types are not in the `.per`). `src/generated/index.ts`, `types.ts` and `arc-manifest.json` come with them. Do not edit the generated files by hand.
 
-### What the contract cannot carry
+`main_portada.4gl` is the ring menu, shared by GBC (connector `arc_demo_<lang>`) and Arc. The React UI opens the portada session first and draws its menu; the Delivery notes and Customers options open the session of that application (its own GAS connector `main_<app>_<lang>`, written by `make deploy-gas`) instead of running inside the menu session, and closing its list returns to the menu. The record windows that arc-codegen does not see (`albaran.per`, `cliente.per`, `desc.per`) are typed by hand in `src/components/Forms.tsx`.
 
-Labels, combo and radio items, window titles and the layout are not exposed at runtime, so the React components (`Lista.tsx`, `Albaranes.tsx`, `Clientes.tsx`, `Forms.tsx`, `App.tsx`) carry them. Their texts come from the `.str` files through `t('key')`, but the list of keys and codes (country codes, status and customer type codes) is copied by hand: if you change an item list in a `.per` file or `lib_paises.4gl`, update the React component too.
-
-Names of fields must be unique across windows that can be open at the same time, because the gateway resolves a write by name. That is why the columns of the lists are prefixed (`a_` albaranes, `c_` customers) and differ from the fields of the record forms.
-
-Dates travel as text in the `DBDATE` format of the program. `scripts/write_xcf.sh` sets it per language connector (day first for `es`, month first for `en`) and `src/lib.ts` converts it for the date input, so a new language needs an entry in both. Numbers keep the default `DBFORMAT` (decimal point): the program would misread a value written with another decimal separator.
+`scripts/run-codegen.sh` feeds arc-codegen a sanitized copy of the two main forms, because its form parser does not know the responsive tags of `TABLE ( FLIPPED@MEDIUM )`, `%"key"` strings or an `INSTRUCTIONS` section without `END`; the forms of the program are not touched, and it reads keywords in upper case. Types: arc-codegen types the fields from the `TYPE` clause of the form, which these forms do not have, so `Fields` are strings.
 
 The widths of the inputs of the record forms follow the length of the database columns, in the `.per` files and in the React inputs (`width()` in `Forms.tsx`). In GBC a one-cell item that needs more room (a `RADIOGROUP` tag such as `[t]`) makes its whole grid column wide and inflates every field that shares it, so give those items a tag as wide as the widget needs.
 
 ## Project layout
 
 ```
-main.4gl               entry point: sets the language, then runs app_demo
+main_portada.4gl       entry point with the ring menu (GBC and the Home tab): sets the language, then runs app_demo
+main_albaranes.4gl     entry point of the albaranes application (arc-codegen unit)
+main_clientes.4gl      entry point of the customers application (arc-codegen unit)
 app_demo.4gl           program body: start window, database connection and ring menu
 mant_albaranes.4gl     albaranes list and record (SQL on the table albaranes)
 mant_clientes.4gl      customers list and record (SQL on the table clientes)
@@ -219,8 +219,9 @@ default.4ad            default action texts, translated through <LStr> keys
 fglprofile.universal   GDC settings used by `make run`
 genv.sh                environment for running without make
 gas/app.xcf.in         GAS connector template
-scripts/               contract generator and GAS connector writer
-src/                   React UI (App.tsx, components/, generated/)
+arc-codegen.config.json  metadata overlay for arc-codegen (labels, types, options)
+scripts/               arc-codegen runner and GAS connector writer
+src/                   React UI (App.tsx, components/); src/generated/ is built by make (not versioned)
 vendor/                Arc client packages (not versioned, see above)
 arc_docs/              Arc reference documentation (not versioned, optional)
 bin/, dist/            build output (not versioned)

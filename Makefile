@@ -3,16 +3,17 @@
 #   * GAS/GBC : the classic Genero Browser Client UI served by GAS
 #   * ARC     : a React UI driven through the Arc gateway (typed contract)
 #
-#   make               compile main.4gl + forms into bin/ and refresh the Arc contract
-#   make build         same as above
+#   make               compile the BDL modules (.4gl) and the forms (.per) into bin/, nothing else
+#   make compile       same as above
+#   make build         compile + runtime resources, Arc contract, dictionary and country lists
 #   make strings-extract
 #                      list the translatable keys found in the sources
 #   make db            create the PostgreSQL database arc_demo, table paises and its data (idempotent)
 #   make db-reset      drop the database and build it again
 #   make i18n          regenerate src/generated/i18n.ts (dictionary of the React UI)
-#   make contract      regenerate src/generated/<app>.ts (runs automatically
-#                      whenever a .4gl or .per file is newer than the contract)
-#   make run           run bin/main.42m through the Genero Desktop Client
+#   make contract      regenerate the Arc contract (src/generated/<app>.ts per application) with
+#                      arc-codegen from main_<app>.4gl + <app>.per (runs automatically when they change)
+#   make run           run bin/main_portada.42m through the Genero Desktop Client
 #   make deploy-gas    build + write the GAS connector and make sure httpdispatch is up
 #   make deploy-arc    build + production build of the React UI, copied to GAS web/
 #   make deploy        deploy-gas + deploy-arc
@@ -23,7 +24,7 @@
 #   make gateway-start|gateway-stop|gateway-restart|gateway-status|gateway-logs|gateway-uninstall
 #                      manage that service (it starts with your session and restarts on failure)
 #   make gateway-ensure start the gateway if it is not answering (used by deploy-arc)
-#   make clean         remove compiled output (bin/, dist/)
+#   make clean         remove everything generated: bin/, dist/ and src/generated/
 #
 # Languages: every strings/<lang>/ directory listed in LANGS is compiled into bin/<lang>/
 # (arc_demo.42s). The program picks one per session at start (lib_idioma),
@@ -36,7 +37,7 @@
 FGLDIR     ?= /opt/fourjs/fgl
 FGLASDIR   ?= /opt/fourjs/gas
 APP        ?= arc_demo
-MAIN       ?= main
+MAIN       ?= main_portada
 DBNAME     ?= arc_demo
 APPMOD     ?= app_demo
 GBC        ?=
@@ -45,6 +46,7 @@ GAS_PORT   ?= 6394
 GATEWAY    ?= http://127.0.0.1:9000
 # Arc gateway service: checkout of the Arc monorepo, port, and name of the systemd user unit
 ARC_GATEWAY_DIR ?= $(abspath ../arc-monorepo)
+ARC_CODEGEN     ?= $(ARC_GATEWAY_DIR)/packages/arc-codegen/dist/cli.js
 GATEWAY_PORT    ?= $(lastword $(subst :, ,$(GATEWAY)))
 GATEWAY_UNIT    ?= arc-gateway
 # Node used by the service: "lts" (default) = the newest LTS installed in nvm, looked up at every
@@ -52,6 +54,7 @@ GATEWAY_UNIT    ?= arc-gateway
 GATEWAY_NODE    ?= lts
 NVM_DIR         ?= $(HOME)/.nvm
 NODE            ?= $(shell command -v node)
+FGLGBCDIR  =
 GAS_APPDIR ?= $(FGLASDIR)/appdata/app
 GAS_WEBDIR ?= $(FGLASDIR)/web/$(APP)
 
@@ -61,7 +64,10 @@ SRC4GL   := $(wildcard *.4gl)
 SRCPER   := $(wildcard *.per)
 # runtime resources the program reads from its working directory
 RESOURCES ?= $(wildcard *.4st) fglprofile default.4ad
-CONTRACT := src/generated/$(APP).ts
+# one Arc contract per application (main_<app>.4gl + <app>.per), written by arc-codegen
+APPS     := portada albaranes clientes
+CODEGEN_CONFIG := arc-codegen.config.json
+CONTRACT := src/generated/arc-manifest.json
 I18N     := src/generated/i18n.ts
 PAISES_TS := src/generated/paises.ts
 
@@ -75,11 +81,14 @@ export FGLDIR
 export FGLLDPATH := $(BIN)
 export PATH := $(FGLDIR)/bin:$(FGLASDIR)/bin:$(PATH)
 
-.PHONY: all build contract i18n db db-reset strings-extract run deploy deploy-gas deploy-arc web-install web-dev \
+.PHONY: all compile build contract i18n db db-reset strings-extract run deploy deploy-gas deploy-arc web-install web-dev \
         check-gateway gateway-install gateway-uninstall gateway-start gateway-stop gateway-restart gateway-status \
         gateway-logs gateway-ensure clean
 
-all: build
+all: compile
+
+# only the BDL code and the forms
+compile: $(MODULES) $(FORMS)
 
 build: $(MODULES) $(FORMS) $(RESOUT) $(CONTRACT) $(I18N) $(PAISES_TS)
 
@@ -108,7 +117,7 @@ endef
 $(foreach l,$(LANGS),$(eval $(call lang_rules,$(l))))
 
 # the main module needs the modules it imports compiled first
-$(BIN)/$(MAIN).42m: $(BIN)/$(APPMOD).42m $(BIN)/lib_idioma.42m
+$(BIN)/main_portada.42m $(BIN)/main_albaranes.42m $(BIN)/main_clientes.42m: $(BIN)/$(APPMOD).42m $(BIN)/lib_idioma.42m
 $(BIN)/$(APPMOD).42m: $(BIN)/mant_albaranes.42m $(BIN)/mant_clientes.42m
 $(BIN)/mant_albaranes.42m $(BIN)/mant_clientes.42m: $(BIN)/lib_ui.42m
 $(BIN)/mant_albaranes.42m: $(BIN)/mant_clientes.42m
@@ -140,8 +149,8 @@ $(PAISES_TS): db/schema.sql db/seed.sql scripts/generate-paises.mjs | db
 # --- Arc contract: rebuilt when any .4gl or .per changes --------------------
 contract: $(CONTRACT)
 
-$(CONTRACT): $(SRC4GL) $(SRCPER) scripts/generate-contract.mjs scripts/lib/bdl-contract.mjs
-	node scripts/generate-contract.mjs $(APP) $@ $(SRC4GL) $(SRCPER)
+$(CONTRACT): $(foreach a,$(APPS),main_$(a).4gl $(a).per) $(CODEGEN_CONFIG) scripts/run-codegen.sh
+	bash scripts/run-codegen.sh "$(ARC_CODEGEN)" $(CODEGEN_CONFIG) src/generated $(APPS)
 
 # --- run locally through GDC (env as in genv.sh) ----------------------------
 run: build db
@@ -154,6 +163,9 @@ deploy-gas: build db
 	@# one connector per language, id <app>_<lang>: the language is its program argument
 	@for l in $(LANGS); do \
 	  bash scripts/write_xcf.sh "$(GAS_APPDIR)" "$(BIN)" "$(FGLDIR)" "$(APP)_$$l" "$(MAIN).42m" "$(GBC)" "$$l"; \
+	  for a in $(APPS); do \
+	    bash scripts/write_xcf.sh "$(GAS_APPDIR)" "$(BIN)" "$(FGLDIR)" "main_$${a}_$$l" "main_$$a.42m" "$(GBC)" "$$l"; \
+	  done; \
 	done
 	@if nc -z localhost $(GAS_PORT) >/dev/null 2>&1; then \
 	  echo "   httpdispatch already listening on :$(GAS_PORT) - connector picked up automatically"; \
@@ -244,4 +256,4 @@ gateway-ensure:
 	fi
 
 clean:
-	rm -rf $(BIN) dist
+	rm -rf $(BIN) dist src/generated

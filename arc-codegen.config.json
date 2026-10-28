@@ -1,0 +1,121 @@
+{
+  "apps": [
+    "main_portada",
+    "main_albaranes",
+    "main_clientes"
+  ],
+  "metadataOverrides": {
+    "main_portada": {
+      "label": "Home",
+      "description": "Start window and ring menu"
+    },
+    "main_albaranes": {
+      "label": "Delivery notes",
+      "description": "Delivery note maintenance",
+      "primaryKeyPath": "a_numero",
+      "listColumns": [
+        {
+          "path": "a_numero",
+          "label": "Number",
+          "type": "number",
+          "readOnly": true
+        },
+        {
+          "path": "a_estado",
+          "label": "State",
+          "type": "string",
+          "options": [
+            {
+              "value": "A",
+              "label": "Alta"
+            },
+            {
+              "value": "B",
+              "label": "Bloqueado"
+            },
+            {
+              "value": "F",
+              "label": "Facturado"
+            },
+            {
+              "value": "N",
+              "label": "Anulado"
+            }
+          ]
+        },
+        {
+          "path": "a_cliente",
+          "label": "Customer",
+          "type": "number",
+          "zoom": "main_clientes"
+        },
+        {
+          "path": "a_nombre",
+          "label": "Name",
+          "type": "string",
+          "readOnly": true
+        },
+        {
+          "path": "a_fecha",
+          "label": "Date",
+          "type": "date"
+        },
+        {
+          "path": "a_importe",
+          "label": "Amount",
+          "type": "number"
+        },
+        {
+          "path": "a_obs",
+          "label": "Remarks",
+          "type": "string"
+        }
+      ]
+    },
+    "main_clientes": {
+      "label": "Customers",
+      "description": "Customer maintenance",
+      "primaryKeyPath": "c_codigo",
+      "listColumns": [
+        {
+          "path": "c_codigo",
+          "label": "Code",
+          "type": "number",
+          "readOnly": true
+        },
+        {
+          "path": "c_nombre",
+          "label": "Name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "path": "c_ciudad",
+          "label": "City",
+          "type": "string"
+        },
+        {
+          "path": "c_provincia",
+          "label": "Province",
+          "type": "string"
+        },
+        {
+          "path": "c_telefono",
+          "label": "Phone",
+          "type": "string"
+        },
+        {
+          "path": "c_albaranes",
+          "label": "Delivery notes",
+          "type": "number",
+          "readOnly": true
+        },
+        {
+          "path": "c_obs",
+          "label": "Remarks",
+          "type": "string"
+        }
+      ]
+    }
+  }
+}

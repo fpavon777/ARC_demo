@@ -121,7 +121,7 @@ PUBLIC FUNCTION mantener() RETURNS ()
 
 END FUNCTION
 
--- Switches Modify, Consult and Delete on or off according to the state of a row of the list:
+-- Switches Modify, Consult and Delete on (shown) or off (hidden) according to the state of a row of the list:
 -- Modify is offered in state A (alta) and B (bloqueado), Delete only in A, Consult in F (facturado)
 -- and N (anulado). No row, no actions.
 PRIVATE FUNCTION acciones(d ui.Dialog, p_fila DYNAMIC ARRAY OF t_fila, p_row INTEGER) RETURNS ()
@@ -145,6 +145,10 @@ PRIVATE FUNCTION acciones(d ui.Dialog, p_fila DYNAMIC ARRAY OF t_fila, p_row INT
   CALL d.setActionActive("consultar", l_consultar)
   CALL d.setActionActive("modificar", l_modificar)
   CALL d.setActionActive("baja", l_baja)
+  -- an action that is not available is not shown at all
+  CALL d.setActionHidden("consultar", NOT l_consultar)
+  CALL d.setActionHidden("modificar", NOT l_modificar)
+  CALL d.setActionHidden("baja", NOT l_baja)
 
 END FUNCTION
 
@@ -244,6 +248,25 @@ PRIVATE FUNCTION leer(p_numero INTEGER) RETURNS (BOOLEAN, t_albaran)
 
 END FUNCTION
 
+-- A new albarán has no number yet (a SERIAL given when it is saved) and is always in state A, which
+-- is not asked: those fields and their labels are hidden. The labels are form fields of their own
+-- (lnumero, lestado), like those of the dates below, so they can be hidden.
+PRIVATE FUNCTION ocultar_estado(p_nuevo BOOLEAN) RETURNS ()
+
+  DEFINE l_form ui.Form
+
+  LET l_form = ui.Window.getCurrent().getForm()
+  CALL l_form.setFieldHidden("numero", p_nuevo)
+  CALL l_form.setFieldHidden("lnumero", p_nuevo)
+  CALL l_form.setFieldHidden("estado", p_nuevo)
+  CALL l_form.setFieldHidden("lestado", p_nuevo)
+  IF NOT p_nuevo THEN
+    DISPLAY %"albaran.numero" TO lnumero
+    DISPLAY %"albaran.estado" TO lestado
+  END IF
+
+END FUNCTION
+
 -- Shows the invoicing date and the cancellation date of the open record form only if the albarán
 -- has them.
 PRIVATE FUNCTION ocultar_fechas(p_alb t_albaran) RETURNS ()
@@ -281,6 +304,7 @@ PRIVATE FUNCTION consultar(p_numero INTEGER) RETURNS ()
   END IF
   OPEN WINDOW w6 WITH FORM "albaran" ATTRIBUTE(text=%"win.albaran.consulta")
   CALL ocultar_fechas(l_alb.*)
+  CALL ocultar_estado(FALSE)
   DISPLAY BY NAME l_alb.*
   MENU %"win.albaran.consulta"
     ON ACTION cancel ATTRIBUTES(TEXT=%"action.close", ACCELERATOR="f9")
@@ -318,16 +342,16 @@ PRIVATE FUNCTION editar(p_numero INTEGER) RETURNS INTEGER
   OPEN WINDOW w6 WITH FORM "albaran" ATTRIBUTE(text=%"win.albaran")
   MESSAGE %"msg.salir"
   CALL ocultar_fechas(l_alb.*)
+  CALL ocultar_estado(l_nuevo)
   LET int_flag = FALSE
   INPUT BY NAME l_alb.* ATTRIBUTES(UNBUFFERED, WITHOUT DEFAULTS = NOT l_nuevo)
 
     BEFORE INPUT
       IF l_nuevo THEN
-        -- a new albarán is always in state A: the state is not asked
+        -- a new albarán is always in state A: the state is not asked, so it is not shown
         LET l_alb.estado = "A"
         LET l_alb.fecha = TODAY
         LET l_alb.importe = 0
-        CALL DIALOG.setFieldActive("estado", FALSE)
       END IF
 
     ON ACTION zoom

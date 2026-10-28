@@ -56,3 +56,6 @@ input[readonly] { background: #f1f5f9; color: #475569; }
 .modal.wide .buttons { margin-top: .75rem; }
 button.zoom { padding: .35rem .6rem; }
 .grid th.locked { cursor: default; pointer-events: none; }
+
+.title { font-size: 1.05rem; margin: 0 0 1rem; color: #334155; }
+header .lang { margin-left: auto; }

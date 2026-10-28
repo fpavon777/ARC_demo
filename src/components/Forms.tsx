@@ -1,13 +1,47 @@
 import { useState } from 'react';
 import { useField } from '@4js-ai/arc-react';
-import type { ArcDemo } from '../generated/arc_demo';
+import type { ReactiveRecord, Session } from '@4js-ai/arc-client';
 import { dbToIso, isoToDb } from '../lib';
 import { getLang, t } from '../i18n';
 import { DEFAULT_LANG } from '../generated/i18n';
 import { PAISES } from '../generated/paises';
 import { STATUS } from './Albaranes';
 
-type S = ArcDemo.Session;
+type S = Session;
+
+/**
+ * Fields of the record forms (albaran.per, cliente.per, desc.per). arc-codegen types the main form
+ * of each application (the list); the record windows it does not see are typed here.
+ */
+export interface RecordFields {
+  // albaran.per
+    numero: string;
+    estado: string;
+    cliente: number;
+    nombre: string;
+    fecha: string;
+    importe: number;
+    ffacturacion: string;
+    fanulacion: string;
+  // cliente.per
+    codigo: string;
+    nif: string;
+    direccion: string;
+    cpostal: string;
+    ciudad: string;
+    provincia: string;
+    pais: string;
+    telefono: string;
+    email: string;
+    tipo: string;
+    latitud: number;
+    longitud: number;
+  // desc.per
+    contexto: string;
+    observaciones: string;
+}
+
+const rec = (s: Session) => s.fields as unknown as ReactiveRecord<RecordFields>;
 type Field = { value: string | null; set: (v: string, o?: { force?: boolean }) => void };
 
 /**
@@ -81,8 +115,8 @@ function NumInput({ field, title, className, chars, readOnly }: { field: { value
 
 /** desc.per: observations of an albarán or a customer, with the record they belong to. */
 export function Observaciones({ session }: { session: S }) {
-  const contexto = useField(session.fields.contexto);
-  const texto = useField(session.fields.observaciones);
+  const contexto = useField(rec(session).contexto);
+  const texto = useField(rec(session).observaciones);
   return (
     <div className="form">
       <p className="context">
@@ -109,7 +143,7 @@ const TIPOS = [
 
 /** cliente.per: customer record, with the location of the premises (latitude and longitude). */
 export function ClienteForm({ session }: { session: S }) {
-  const f = session.fields;
+  const f = rec(session);
   const codigo = useField(f.codigo);
   const nombre = useField(f.nombre);
   const nif = useField(f.nif);
@@ -125,11 +159,13 @@ export function ClienteForm({ session }: { session: S }) {
   const longitud = useField(f.longitud);
   return (
     <div className="form">
-      <label className="field">
-        {t('cliente.codigo')}
-        {/* SERIAL: the database gives it when the customer is saved */}
-        <input readOnly tabIndex={-1} style={width(10)} value={codigo.value ?? ''} />
-      </label>
+      {/* SERIAL: the database gives it when the customer is saved, so a new customer shows none */}
+      {codigo.value && (
+        <label className="field">
+          {t('cliente.codigo')}
+          <input readOnly tabIndex={-1} style={width(10)} value={codigo.value} />
+        </label>
+      )}
       <Text field={nombre} label={t('cliente.nombre')} maxLength={60} />
       <Text field={nif} label={t('cliente.nif')} maxLength={12} upper />
       <Text field={direccion} label={t('cliente.direccion')} maxLength={80} />
@@ -180,7 +216,7 @@ export function ClienteForm({ session }: { session: S }) {
  * cancellation dates are shown only when the albarán has them.
  */
 export function AlbaranForm({ session, readOnly = false }: { session: S; readOnly?: boolean }) {
-  const f = session.fields;
+  const f = rec(session);
   const numero = useField(f.numero);
   const estado = useField(f.estado);
   const cliente = useField(f.cliente);
@@ -190,7 +226,7 @@ export function AlbaranForm({ session, readOnly = false }: { session: S; readOnl
   const ffacturacion = useField(f.ffacturacion);
   const fanulacion = useField(f.fanulacion);
   const lang = getLang();
-  // a new albarán is always in state A: the program does not ask for it, and it has no number yet
+  // a new albarán has no number yet (and is always in state A)
   const nuevo = !numero.value;
   // moves the focus to a field that is not edited, so the program runs the AFTER FIELD of the
   // one that was just left (customer lookup)
@@ -198,19 +234,24 @@ export function AlbaranForm({ session, readOnly = false }: { session: S; readOnl
 
   return (
     <div className="form">
-      <label className="field">
-        {t('albaran.numero')}
-        {/* SERIAL: the database gives it when the albarán is saved */}
-        <input style={width(10)} readOnly tabIndex={-1} value={numero.value ?? ''} />
-      </label>
-      <label className="field">
-        {t('albaran.estado')}
-        <select style={width(12)} disabled={readOnly || nuevo} value={estado.value ?? 'A'} onChange={(e) => estado.set(e.target.value, { force: true })}>
-          {STATUS.map((s) => (
-            <option key={s.value} value={s.value}>{t(`albaranes.stat.${s.key}`)}</option>
-          ))}
-        </select>
-      </label>
+      {/* SERIAL: the database gives it when the albarán is saved, so a new albarán shows none */}
+      {!nuevo && (
+        <label className="field">
+          {t('albaran.numero')}
+          <input style={width(10)} readOnly tabIndex={-1} value={numero.value ?? ''} />
+        </label>
+      )}
+      {/* a new albarán is always in state A: the state is not asked, so it is not shown */}
+      {!nuevo && (
+        <label className="field">
+          {t('albaran.estado')}
+          <select style={width(12)} disabled={readOnly} value={estado.value ?? 'A'} onChange={(e) => estado.set(e.target.value, { force: true })}>
+            {STATUS.map((s) => (
+              <option key={s.value} value={s.value}>{t(`albaranes.stat.${s.key}`)}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="field">
         {t('albaran.cliente')}
         <div className="row">

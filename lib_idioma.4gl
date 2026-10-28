@@ -2,6 +2,8 @@
 #+ Library to choose the application language of the current session.
 -- =============================================================================
 
+IMPORT os
+
 -- Languages with a strings/<code>/ directory. Keep in sync with LANGS in the Makefile.
 PRIVATE CONSTANT C_IDIOMAS = "es en"
 PRIVATE CONSTANT C_DEFECTO = "es"
@@ -30,6 +32,24 @@ PUBLIC FUNCTION idioma_usuario() RETURNS STRING
 
   LET m_idioma = elegir_idioma()
   RETURN m_idioma
+
+END FUNCTION
+
+-- =============================================================================
+#+ Chooses the language of the session and loads its resources.
+#+
+#+ Every entry point (main*.4gl) calls this before anything localizable is
+#+ loaded: the runtime only translates modules and forms loaded after
+#+ reloadResources(). One directory per language holds its arc_demo.42s and
+#+ default.4ad.
+-- =============================================================================
+
+PUBLIC FUNCTION iniciar() RETURNS ()
+
+  DEFINE l_lang STRING
+
+  LET l_lang = idioma_usuario()
+  CALL base.Application.reloadResources(os.Path.join(base.Application.getProgramDir(), l_lang))
 
 END FUNCTION
 

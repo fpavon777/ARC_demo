@@ -1,8 +1,7 @@
 import type { Session, WindowSnapshot } from '@4js-ai/arc-client';
-import type { ArcDemo } from '../generated/arc_demo';
 import { Lista, type Column } from './Lista';
 
-type S = ArcDemo.Session & Session;
+type S = Session;
 
 /** Columns of the screen record s_clientes (clientes.per); the first two are those of s_selcliente (selcliente.per). */
 const COLUMNS: Column[] = [

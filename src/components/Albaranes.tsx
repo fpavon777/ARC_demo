@@ -1,9 +1,8 @@
 import type { Session, WindowSnapshot } from '@4js-ai/arc-client';
-import type { ArcDemo } from '../generated/arc_demo';
 import { t } from '../i18n';
 import { Lista, type Column } from './Lista';
 
-type S = ArcDemo.Session & Session;
+type S = Session;
 
 /** Items of the `a_estado` COMBOBOX in albaranes.per: codes copied here, texts from the .str files. */
 export const STATUS = [

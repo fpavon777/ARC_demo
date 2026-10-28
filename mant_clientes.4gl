@@ -109,7 +109,7 @@ PUBLIC FUNCTION mantener() RETURNS ()
 
 END FUNCTION
 
--- Switches Delete on or off according to the current row: a customer with albaranes cannot be
+-- Switches Delete on (shown) or off (hidden) according to the current row: a customer with albaranes cannot be
 -- deleted. No row, no action.
 PRIVATE FUNCTION acciones(d ui.Dialog, p_fila DYNAMIC ARRAY OF t_fila, p_row INTEGER) RETURNS ()
 
@@ -122,6 +122,8 @@ PRIVATE FUNCTION acciones(d ui.Dialog, p_fila DYNAMIC ARRAY OF t_fila, p_row INT
     END IF
   END IF
   CALL d.setActionActive("baja", l_baja)
+  -- an action that is not available is not shown at all
+  CALL d.setActionHidden("baja", NOT l_baja)
 
 END FUNCTION
 
@@ -285,6 +287,13 @@ PRIVATE FUNCTION editar(p_codigo INTEGER) RETURNS INTEGER
 
   OPEN WINDOW w4 WITH FORM "cliente" ATTRIBUTE(text=%"win.cliente")
   MESSAGE %"msg.salir"
+  -- the code is a SERIAL: a new customer has none yet, so its field and label (a form field of its
+  -- own, lcodigo, so that it can be hidden) are not shown
+  CALL ui.Window.getCurrent().getForm().setFieldHidden("codigo", l_nuevo)
+  CALL ui.Window.getCurrent().getForm().setFieldHidden("lcodigo", l_nuevo)
+  IF NOT l_nuevo THEN
+    DISPLAY %"cliente.codigo" TO lcodigo
+  END IF
   LET int_flag = FALSE
   INPUT BY NAME l_cli.* ATTRIBUTES(UNBUFFERED, WITHOUT DEFAULTS = NOT l_nuevo)
 

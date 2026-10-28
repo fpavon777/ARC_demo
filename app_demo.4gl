@@ -22,11 +22,7 @@ PUBLIC FUNCTION run() RETURNS ()
   OPEN WINDOW w1 WITH FORM "portada" ATTRIBUTE(style="main", text=%"app.titulo")
   CALL ui.Window.getCurrent().getForm().setElementText("l2", SFMT(%"portada.fecha", TODAY))
   -- albaranes, customers and the countries combobox are read from the database
-  TRY
-    CONNECT TO C_BD AS "main"
-  CATCH
-    ERROR SFMT(%"error.bd", sqlca.sqlcode, SQLERRMESSAGE)
-  END TRY
+  CALL conectar()
   MENU %"menu.titulo"
 
     ON ACTION albaranes ATTRIBUTES(TEXT=%"menu.albaranes", COMMENT=%"menu.albaranes.comment")
@@ -40,6 +36,48 @@ PUBLIC FUNCTION run() RETURNS ()
 
   END MENU
   CLOSE WINDOW w1
+  CALL desconectar()
+
+END FUNCTION
+
+-- =============================================================================
+#+ Runs the albaranes maintenance on its own (entry point main_albaranes.4gl).
+-- =============================================================================
+
+PUBLIC FUNCTION run_albaranes() RETURNS ()
+
+  CALL ui.Interface.loadStyles("demo")
+  CALL conectar()
+  CALL mant_albaranes.mantener()
+  CALL desconectar()
+
+END FUNCTION
+
+-- =============================================================================
+#+ Runs the customers maintenance on its own (entry point main_clientes.4gl).
+-- =============================================================================
+
+PUBLIC FUNCTION run_clientes() RETURNS ()
+
+  CALL ui.Interface.loadStyles("demo")
+  CALL conectar()
+  CALL mant_clientes.mantener()
+  CALL desconectar()
+
+END FUNCTION
+
+PRIVATE FUNCTION conectar() RETURNS ()
+
+  TRY
+    CONNECT TO C_BD AS "main"
+  CATCH
+    ERROR SFMT(%"error.bd", sqlca.sqlcode, SQLERRMESSAGE)
+  END TRY
+
+END FUNCTION
+
+PRIVATE FUNCTION desconectar() RETURNS ()
+
   TRY
     DISCONNECT "main"
   CATCH
