@@ -39,13 +39,16 @@ FGLASDIR   ?= /opt/fourjs/gas
 APP        ?= arc_demo
 MAIN       ?= main_portada
 DBNAME     ?= arc_demo
+# PostgreSQL server used by psql/createdb (the program reads its own from fglprofile*)
+PGHOST     ?= localhost
+PGPORT     ?= 5432
 APPMOD     ?= app_demo
 GBC        ?=
 LANGS      ?= es en
 GAS_PORT   ?= 6394
 GATEWAY    ?= http://127.0.0.1:9000
 # Arc gateway service: checkout of the Arc monorepo, port, and name of the systemd user unit
-ARC_GATEWAY_DIR ?= $(abspath ../arc-monorepo)
+ARC_GATEWAY_DIR ?= $(abspath ../ARC-apps)
 ARC_CODEGEN     ?= $(ARC_GATEWAY_DIR)/packages/arc-codegen/dist/cli.js
 GATEWAY_PORT    ?= $(lastword $(subst :, ,$(GATEWAY)))
 GATEWAY_UNIT    ?= arc-gateway
@@ -77,6 +80,8 @@ LANGOUT := $(foreach l,$(LANGS),$(BIN)/$(l)/arc_demo.42s)
 RESOUT  := $(RESOURCES:%=$(BIN)/%) $(LANGOUT)
 
 export FGLDIR
+export PGHOST
+export PGPORT
 # library modules (INITIALIZER = lib_paises.xxx) are found in bin/ at compile and run time
 export FGLLDPATH := $(BIN)
 export PATH := $(FGLDIR)/bin:$(FGLASDIR)/bin:$(PATH)
@@ -134,8 +139,8 @@ strings-extract:
 
 # --- PostgreSQL database -------------------------------------------------------
 # The countries combobox is filled by a cursor over the table paises (lib_paises.4gl). The
-# Genero connection is configured in fglprofile (dbi.database.arc_demo.*): local socket,
-# authentication by OS user, so the user that runs GAS must be a PostgreSQL role.
+# Genero connection is configured in fglprofile (dbi.database.arc_demo.*): TCP to localhost:5432.
+# The user that runs make or GAS must be a PostgreSQL role, with its password in ~/.pgpass.
 db:
 	bash db/build_db.sh $(DBNAME)
 

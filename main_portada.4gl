@@ -15,6 +15,7 @@ IMPORT FGL app_demo
 
 MAIN
 
+  CLOSE WINDOW screen
   CALL lib_idioma.iniciar()
   CALL app_demo.run()
 
