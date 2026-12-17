@@ -1,0 +1,22 @@
+# -----------------------------------------------------------------------------
+# Apache in front of the Arc gateway, kept running (restarts with Docker).
+# Serves dist-apache/ (build it first, see "Running behind Apache" in README.md)
+# on port 8088 and proxies /sessions to the gateway on 127.0.0.1:9000.
+#
+#   docker compose -f apache/docker-compose.yml up -d      start / apply changes
+#   docker compose -f apache/docker-compose.yml pull       fetch a newer httpd:2.4
+#   docker compose -f apache/docker-compose.yml down       stop and remove it
+# -----------------------------------------------------------------------------
+services:
+  apache:
+    image: httpd:2.4
+    container_name: arc-demo-apache
+    restart: unless-stopped
+    # host network: Apache reaches the gateway on 127.0.0.1:9000 and listens on :8088
+    network_mode: host
+    # unprivileged user (port 8088 needs no root); the mounted files must be readable by it
+    user: "${ARC_APACHE_UID:-1000}:${ARC_APACHE_GID:-1000}"
+    volumes:
+      - ./httpd-docker.conf:/usr/local/apache2/conf/httpd.conf:ro
+      - ./arc_demo.conf:/usr/local/apache2/conf/arc_demo.conf:ro
+      - ../dist-apache:/srv/arc_demo:ro

@@ -90,15 +90,16 @@ For React development with hot reload, run `make web-dev` and open http://localh
 | `make deploy-gas` | Build, write `arc_demo.xcf` and one `arc_demo_<lang>.xcf` per language into GAS `appdata/app`, start `httpdispatch` if it is not running |
 | `make deploy-arc` | Build, run `npm run build`, copy `dist/` into the GAS `web/arc_demo/` folder |
 | `make deploy` | `deploy-gas` + `deploy-arc` |
+| `make deploy-apache` | `deploy-gas`, build the React UI for Apache into `dist-apache/` (gateway at `APACHE_URL`, default `http://localhost:8088`) and start the Apache container if needed (see "Running behind Apache") |
 | `make web-install` | `npm install` |
 | `make web-dev` | Vite dev server on port 5173 |
 | `make check-gateway` | Check that the Arc gateway answers on `/health` |
 | `make gateway-install` | Install and start the Arc gateway as a systemd **user** service (see below) |
 | `make gateway-start`, `gateway-stop`, `gateway-status`, `gateway-logs`, `gateway-uninstall` | Manage that service |
 | `make gateway-ensure` | Start the gateway if it is not answering (service if installed, otherwise directly). `deploy-arc` runs it |
-| `make clean` | Remove `bin/` and `dist/` |
+| `make clean` | Remove `bin/`, `dist/`, `dist-apache/` and `src/generated/` |
 
-Variables you can override: `GATEWAY_NODE` (`lts` or `path`), `NVM_DIR`, `ARC_GATEWAY_DIR` (checkout of the Arc monorepo, default `../ARC-apps`), `GATEWAY_PORT`, `GATEWAY_UNIT`, `NODE`, `LANGS` (languages to build, default `es en`), `APPMOD` (module with the program body, default `app_demo`), `FGLDIR`, `FGLASDIR`, `APP` (application id, default `arc_demo`), `MAIN` (main module, default `main_portada`), `GBC` (GBC customization name, default empty), `GAS_PORT`, `GATEWAY`.
+Variables you can override: `APACHE_URL` (public URL of the Apache site, default `http://localhost:8088`), `GATEWAY_NODE` (`lts` or `path`), `NVM_DIR`, `ARC_GATEWAY_DIR` (checkout of the Arc monorepo, default `../ARC-apps`), `GATEWAY_PORT`, `GATEWAY_UNIT`, `NODE`, `LANGS` (languages to build, default `es en`), `APPMOD` (module with the program body, default `app_demo`), `FGLDIR`, `FGLASDIR`, `APP` (application id, default `arc_demo`), `MAIN` (main module, default `main_portada`), `GBC` (GBC customization name, default empty), `GAS_PORT`, `GATEWAY`.
 
 > The application id is `arc_demo`, not `demo`: GAS already ships a sample application called `demo`, which would shadow this one.
 
@@ -132,6 +133,30 @@ make gateway-logs         # last 50 lines of the journal
 The service starts with your session and is restarted if it crashes (a clean stop with `make gateway-stop` is respected). It runs the **newest LTS Node installed in nvm** (`nvm use --lts`, looked up at every start, so a newer LTS is picked up on the next restart; the monorepo requires Node 24 or later). If the newest LTS that nvm knows about is not installed yet (nvm refreshes its LTS aliases whenever it queries the remote list), it falls back to the newest installed Node 24.x. To pin the `node` found in your `PATH` instead, install with `make gateway-install GATEWAY_NODE=path`. `make gateway-install` can be re-run at any time: it rewrites the unit and restarts the service. To start it at boot without logging in, run once `loginctl enable-linger $USER`. The gateway connects to GAS per session, so it does not need `httpdispatch` to be up first.
 
 Without the service, `make deploy` still starts the gateway if nothing answers on `GATEWAY_PORT` (log in `/tmp/arc-gateway.log`; it does not survive a reboot). If a gateway is already running by hand on the port, `gateway-install` would fail to bind: stop the manual one first.
+
+## Running behind Apache
+
+GAS only serves the React UI as static files; the UI then talks to the gateway on its own port. Apache can take both jobs as one origin: it serves the build and proxies `/sessions` (HTTP and WebSocket) to the gateway, which keeps running against GAS. There is no CORS, the gateway port stays local, and Apache can add HTTPS. Apache does not replace the gateway (it translates between the UI and the Genero AUI protocol) nor GAS (it runs the programs).
+
+`apache/arc_demo.conf` is the site: `DocumentRoot` plus the proxy rules. Include it in your Apache (2.4.47 or later, modules `proxy`, `proxy_http`, `proxy_wstunnel`, `dir`, `mime`) and adjust the paths. Two rules come from the gateway:
+
+- it builds the WebSocket URL from `X-Forwarded-Host` (Apache sends it) as `/sessions/<id>/stream`, ignoring any path prefix, so publish it at `/sessions` at the root of the site;
+- over HTTPS, uncomment `RequestHeader set X-Forwarded-Proto "https"`, otherwise it returns `ws://` and the browser blocks it.
+
+Build the UI against the public URL of the site, in its own directory (`dist/` is the GAS build that `make deploy-arc` copies), and copy it to the `DocumentRoot`:
+
+```bash
+VITE_ARC_GATEWAY=https://server.example.com npx vite build --outDir dist-apache
+```
+
+To run it locally with the official `httpd:2.4` image, `apache/docker-compose.yml` keeps a container (`arc-demo-apache`) running and restarted with Docker. It uses `apache/httpd-docker.conf`, a minimal server that includes the site, on port 8088, with the host network so it reaches the gateway on `127.0.0.1:9000`, and serves `dist-apache/`. Deploy with:
+
+```bash
+make deploy-apache                                 # http://localhost:8088/
+make deploy-apache APACHE_URL=https://server.example.com   # another public URL
+```
+
+It runs `deploy-gas` (GAS still runs the programs through its connectors), builds `dist-apache/` with `VITE_ARC_GATEWAY` set to `APACHE_URL` (only when the contract, the React sources or the URL change; `dist/` and the GAS copy are not touched), makes sure the gateway answers and starts the container if it is not running. The directory is mounted, so a new build is served at once; after editing the `.conf` files run `docker restart arc-demo-apache`. `docker logs arc-demo-apache` shows the requests (`101` for each WebSocket). To update the image run `docker compose -f apache/docker-compose.yml pull` and `up -d` again; `down` removes the container. It runs as UID/GID 1000 (`ARC_APACHE_UID`/`ARC_APACHE_GID` change it): the mounted files must be readable by that user.
 
 ## Languages
 
@@ -219,12 +244,13 @@ default.4ad            default action texts, translated through <LStr> keys
 fglprofile.universal   GDC settings used by `make run`
 genv.sh                environment for running without make
 gas/app.xcf.in         GAS connector template
+apache/                Apache in front of the gateway: site (arc_demo.conf), Docker server and compose file
 arc-codegen.config.json  metadata overlay for arc-codegen (labels, types, options)
 scripts/               arc-codegen runner and GAS connector writer
 src/                   React UI (App.tsx, components/); src/generated/ is built by make (not versioned)
 vendor/                Arc client packages (not versioned, see above)
 arc_docs/              Arc reference documentation (not versioned, optional)
-bin/, dist/            build output (not versioned)
+bin/, dist/, dist-apache/  build output (not versioned)
 ```
 
 ## Configuration

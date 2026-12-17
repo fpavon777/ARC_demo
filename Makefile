@@ -17,6 +17,8 @@
 #   make deploy-gas    build + write the GAS connector and make sure httpdispatch is up
 #   make deploy-arc    build + production build of the React UI, copied to GAS web/
 #   make deploy        deploy-gas + deploy-arc
+#   make deploy-apache deploy-gas + production build of the React UI for Apache (dist-apache/,
+#                      gateway at APACHE_URL) + make sure the Apache container is running
 #   make web-install   npm install
 #   make web-dev       vite dev server (http://localhost:5173)
 #   make check-gateway check that the Arc gateway answers
@@ -24,7 +26,7 @@
 #   make gateway-start|gateway-stop|gateway-restart|gateway-status|gateway-logs|gateway-uninstall
 #                      manage that service (it starts with your session and restarts on failure)
 #   make gateway-ensure start the gateway if it is not answering (used by deploy-arc)
-#   make clean         remove everything generated: bin/, dist/ and src/generated/
+#   make clean         remove everything generated: bin/, dist/, dist-apache/ and src/generated/
 #
 # Languages: every strings/<lang>/ directory listed in LANGS is compiled into bin/<lang>/
 # (arc_demo.42s). The program picks one per session at start (lib_idioma),
@@ -60,6 +62,10 @@ NODE            ?= $(shell command -v node)
 FGLGBCDIR  =
 GAS_APPDIR ?= $(FGLASDIR)/appdata/app
 GAS_WEBDIR ?= $(FGLASDIR)/web/$(APP)
+# Apache in front of the gateway (apache/): public URL of the site, the React UI reaches the
+# gateway through it
+APACHE_URL ?= http://localhost:8088
+APACHE_COMPOSE := apache/docker-compose.yml
 
 ROOT     := $(abspath .)
 BIN      := $(ROOT)/bin
@@ -86,9 +92,9 @@ export PGPORT
 export FGLLDPATH := $(BIN)
 export PATH := $(FGLDIR)/bin:$(FGLASDIR)/bin:$(PATH)
 
-.PHONY: all compile build contract i18n db db-reset strings-extract run deploy deploy-gas deploy-arc web-install web-dev \
+.PHONY: all compile build contract i18n db db-reset strings-extract run deploy deploy-gas deploy-arc deploy-apache apache-ensure web-install web-dev \
         check-gateway gateway-install gateway-uninstall gateway-start gateway-stop gateway-restart gateway-status \
-        gateway-logs gateway-ensure clean
+        gateway-logs gateway-ensure clean FORCE
 
 all: compile
 
@@ -202,6 +208,27 @@ deploy-arc: build dist/index.html gateway-ensure
 
 deploy: deploy-gas deploy-arc
 
+# --- ARC version behind Apache --------------------------------------------------
+# Its own build: the gateway URL is fixed in the bundle, and dist/ (gateway on :9000) is what
+# deploy-arc copies to GAS. Rebuilt when the contract, the React sources or APACHE_URL change
+# (bin/apache-url remembers the URL of the last build). The container mounts dist-apache/, so
+# a new build is served at once. GAS still runs the programs: deploy-gas writes the connectors.
+$(BIN)/apache-url: FORCE | $(BIN)
+	@echo '$(APACHE_URL)' | cmp -s - $@ || echo '$(APACHE_URL)' > $@
+
+dist-apache/index.html: $(CONTRACT) $(WEBSRC) $(BIN)/apache-url
+	@test -f package.json -a -f index.html || { echo "no React app yet (index.html missing)"; exit 1; }
+	VITE_ARC_GATEWAY=$(APACHE_URL) npm run build -- --outDir dist-apache
+
+# start the Apache container if it is not running (it restarts with Docker afterwards)
+apache-ensure:
+	docker compose -f $(APACHE_COMPOSE) up -d
+
+deploy-apache: deploy-gas dist-apache/index.html gateway-ensure apache-ensure
+	@echo "   React UI: $(APACHE_URL)/  (Apache, gateway proxied at /sessions)"
+
+FORCE:
+
 check-gateway:
 	@curl -fsS -m 3 $(GATEWAY)/health && echo || { echo "Arc gateway not reachable at $(GATEWAY)"; exit 1; }
 
@@ -261,4 +288,4 @@ gateway-ensure:
 	fi
 
 clean:
-	rm -rf $(BIN) dist src/generated
+	rm -rf $(BIN) dist dist-apache src/generated
